@@ -5,6 +5,7 @@ import com.luzihao.core.ai.PgChatMemoryStore;
 import com.luzihao.core.user.UserContext;
 import com.luzihao.infra.entity.ChatMessage;
 import com.luzihao.infra.service.ChatMessageService;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -13,6 +14,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+@Slf4j
 @Service
 public class ChatSessionService {
 
@@ -52,6 +54,13 @@ public class ChatSessionService {
         String userId = UserContext.require().getUserId();
         chatMessageService.remove(new LambdaQueryWrapper<ChatMessage>().eq(ChatMessage::getSessionId,sessionId).eq(ChatMessage::getUserId,userId));
         pgChatMemoryStore.deleteMessages(sessionId);
+    }
+
+    public void assertOwnerOrNew(String sessionId,String userId){
+        ChatMessage chatMessage = chatMessageService.getOne(new LambdaQueryWrapper<ChatMessage>().eq(ChatMessage::getSessionId, sessionId).last("LIMIT 1"));
+        if (null != chatMessage && !userId.equals(chatMessage.getUserId())){
+            throw new IllegalArgumentException("会话不存在");
+        }
     }
 
 }

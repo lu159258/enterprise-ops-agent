@@ -5,6 +5,7 @@ import com.luzihao.api.dto.ChatRequest;
 import com.luzihao.api.dto.ChatResponse;
 import com.luzihao.api.result.Result;
 import com.luzihao.core.ChatService;
+import com.luzihao.core.ChatSessionService;
 import com.luzihao.core.ai.OpsAssistant;
 import com.luzihao.core.user.UserContext;
 import com.luzihao.core.user.UserInfo;
@@ -36,6 +37,8 @@ public class ChatController {
     private OpsAssistant opsAssistant;
     @Autowired
     private UserSessionRegistry userSessionRegistry;
+    @Autowired
+    private ChatSessionService chatSessionService;
 
     @PostMapping("/chat")
     public Result<ChatResponse> chat(@Valid @RequestBody ChatRequest chatRequest){
@@ -49,6 +52,7 @@ public class ChatController {
         // 流式链路工具执行在 SDK 回调线程，先注册会话上下文供执行器恢复
         userSessionRegistry.register(req.sessionId(), userInfo);
         SseEmitter emitter = new SseEmitter(120_000L);
+        chatSessionService.assertOwnerOrNew(req.sessionId(), userInfo.getUserId());
         TokenStream stream = opsAssistant.streamChat(req.sessionId(), req.message());
         stream.onPartialResponse(token -> send(emitter,"token", Map.of("delta",token)))
                 .onToolExecuted(spec -> send(emitter,"tool",Map.of("name",spec.request().name())))

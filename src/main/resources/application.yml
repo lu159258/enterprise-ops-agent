@@ -57,7 +57,6 @@ app:
     jwt-secret: M3M6SMt2wWukRuAvGpdCrWZKt4Xd8Fa7
     jwt-expire-minutes: 120
   actions:
-    mode: webhook
     webhook-url: https://webhook.uutool.cn/95b108d8-3726-499a-975c-36fc8a058902
   ops:
     mode: mock      # mock | es —— 数据源切换：单配置文件里改一个词

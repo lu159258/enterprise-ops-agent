@@ -5,6 +5,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.luzihao.core.ai.DiagnoseAssistant;
 import com.luzihao.core.ai.PlannerAssistant;
 import com.luzihao.core.ai.SummaryAssistant;
+import com.luzihao.core.notify.Notification;
+import com.luzihao.core.notify.NotificationChannel;
 import com.luzihao.core.ops.OpsRepository;
 import com.luzihao.core.ops.ServiceStatus;
 import com.luzihao.core.user.UserInfo;
@@ -76,6 +78,8 @@ public class DiagnoseExecutor {
     @Value("${app.planner.enabled}")
     private boolean plannerEnabled;
     private static final Set<String> PLAN_TOOLS = Set.of("queryStatus", "searchLogs", "searchKnowledge");
+    @Autowired
+    private NotificationChannel notificationChannel;
 
     @Async("diagnoseExecutor")
     public void execute(String taskId,String userId,String tenantId, String question, String serviceName){
@@ -83,13 +87,22 @@ public class DiagnoseExecutor {
         if (null == task){
             return;
         }
+        Instant deadline = Instant.now().plusSeconds(maxDurationSeconds);   // 任务级超时预算
+
         // ---- Planner 分支：复杂问题走"计划→执行→汇总"；简单问题走下方原有四步（零改动） ----
         if (plannerEnabled && isComplex(question)){
+            try {
+                executePlanned(task,userId,tenantId,question,deadline);
+                return;
+            }catch (Exception e){
+                log.error("executePlanned执行失败:{}",e);
+                failTask(taskId, TaskStatus.FAILED, "DIAGNOSE_FAILED");
+
+            }
 
         }
 
 
-        Instant deadline = Instant.now().plusSeconds(maxDurationSeconds);   // 任务级超时预算
 
         int stepNo = 0;
         try {
@@ -224,7 +237,7 @@ public class DiagnoseExecutor {
             }
 
             // ---- 步骤 8：保存结果，SUCCEEDED ----
-            for (DiagnoseReport.PossibleCause possibleCause : validated.possibleCauses()) {
+           /* for (DiagnoseReport.PossibleCause possibleCause : validated.possibleCauses()) {
                  if ("high".equals( possibleCause.confidence())){
                      task.holdForApproval(JSON.writeValueAsString(validated));
                      agentTaskService.saveOrUpdate(task);
@@ -232,15 +245,15 @@ public class DiagnoseExecutor {
                      log.info("报告含高风险动作，任务挂起等待审批 taskId={}", taskId);
                      return;
                  }
-            }
-         /*
+            }*/
             if (highRiskActionDetector.containsHighRiskAction(validated)){
                 task.holdForApproval(JSON.writeValueAsString(validated));
                 agentTaskService.saveOrUpdate(task);
                 approvalService.registerPending(taskId,userId);
+                notificationChannel.send(Notification.approvalRequired(task,"诊断报告含高危动作，等待审批"));
                 log.info("报告含高风险动作，任务挂起等待审批 taskId={}", taskId);
                 return;
-            }*/
+            }
             task.markSucceeded(JSON.writeValueAsString(validated));
             agentTaskService.saveOrUpdate(task);
             log.info("诊断完成 taskId={} causes={}", taskId, validated.possibleCauses().size());
@@ -358,14 +371,13 @@ public class DiagnoseExecutor {
 
         // ---- 校验 + 收尾（与原四步流水线完全同款） ----
         DiagnoseReport validated = reportValidator.validate(report, bundle);
-        for (DiagnoseReport.PossibleCause cause : validated.possibleCauses()) {
-            if ("high".equals(cause.confidence())) {
-                task.holdForApproval(JSON.writeValueAsString(validated));
-                agentTaskService.saveOrUpdate(task);
-                approvalService.registerPending(taskId, userId);
-                log.info("报告含高风险动作，任务挂起等待审批 taskId={}", taskId);
-                return;
-            }
+        if (highRiskActionDetector.containsHighRiskAction(validated)){
+            task.holdForApproval(JSON.writeValueAsString(validated));
+            agentTaskService.saveOrUpdate(task);
+            approvalService.registerPending(taskId,userId);
+            notificationChannel.send(Notification.approvalRequired(task,"诊断报告含高危动作，等待审批"));
+            log.info("报告含高风险动作，任务挂起等待审批 taskId={}", taskId);
+            return;
         }
         task.markSucceeded(JSON.writeValueAsString(validated));
         agentTaskService.saveOrUpdate(task);
@@ -417,7 +429,7 @@ public class DiagnoseExecutor {
         }
 
         String serviceName = plan.args().get("serviceName");
-        if (!StringUtils.hasText(serviceName) && !userInfo.getAllowedServices().contains(serviceName)){
+        if (!StringUtils.hasText(serviceName) || !userInfo.getAllowedServices().contains(serviceName)){
             return "服务不在授权白名单 " + serviceName;
         }
 

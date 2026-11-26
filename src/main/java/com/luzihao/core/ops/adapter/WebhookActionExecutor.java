@@ -19,7 +19,6 @@ import org.springframework.web.client.RestClient;
 import java.util.Map;
 
 @Component
-@ConditionalOnProperty(name = "app.actions.mode",havingValue = "webhook")
 @RequiredArgsConstructor
 @Slf4j
 public class WebhookActionExecutor implements ActionExecutor {

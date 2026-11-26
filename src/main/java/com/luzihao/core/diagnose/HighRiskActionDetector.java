@@ -9,7 +9,7 @@ import java.util.Locale;
 
 @Component
 public class HighRiskActionDetector {
-    private static final List<String> RISK_KEYWORDS = List.of("重启", "restart", "发布", "部署", "缩容", "扩容","ERROR","增加","评估");
+    private static final List<String> RISK_KEYWORDS = List.of("重启", "restart", "发布", "部署", "缩容", "扩容","删除","清空");
     public boolean containsHighRiskAction(DiagnoseReport report) {
         if (report.recommendedActions() == null) return false;
         return report.recommendedActions().stream()

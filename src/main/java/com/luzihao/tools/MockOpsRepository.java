@@ -14,8 +14,6 @@ import java.util.Map;
 
 /** 模拟数据源。 */
 @Repository
-@ConditionalOnProperty(name = "app.ops.mode", havingValue = "mock", matchIfMissing = true)  // 默认装配
-
 public class MockOpsRepository implements OpsRepository {
 
     private final Map<String, ServiceStatus> services = Map.of(

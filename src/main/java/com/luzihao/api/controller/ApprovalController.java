@@ -1,5 +1,6 @@
 package com.luzihao.api.controller;
 
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.luzihao.api.Eumn.HttpStatusEnum;
 import com.luzihao.api.request.ApprovalDecisionRequest;
 import com.luzihao.api.result.ApprovalResult;
@@ -61,8 +62,14 @@ public class ApprovalController {
             return ResultUtil.errorResult(HttpStatusEnum.INTERNAL_SERVER_ERROR.getCode(), "无审批权限");
 
         }
+        boolean won = agentTaskService.update(new LambdaUpdateWrapper<AgentTask>()
+                .eq(AgentTask::getId, decision.taskId())
+                .eq(AgentTask::getStatus, TaskStatus.WAITING_APPROVAL.name())
+                .set(AgentTask::getStatus, TaskStatus.RUNNING.name())
+                .set(AgentTask::getUpdatedAt, new Date())
+        );
 
-        if (!Objects.equals(task.getStatus(), TaskStatus.WAITING_APPROVAL.name())){
+        if (!won){
             return ResultUtil.errorResult(HttpStatusEnum.INTERNAL_SERVER_ERROR.getCode(), "任务不在待审批状态");
 
 
@@ -82,12 +89,19 @@ public class ApprovalController {
             if (decision.approved()){
                 ActionRequest request = new ActionRequest(decision.taskId(), userInfo.getUserId(), "restart", task.getServiceName(), task.getId() + "-restart");
                 ActionResult result = actionExecutor.execute(request);
-                step.succeed("[%s] %s".formatted(result.mode(), result.detail()));
+                if (result.success()) {
+                    task.markSucceeded(task.getResultJson());
+
+                    step.succeed("[%s] %s".formatted(result.mode(), result.detail()));
+                }else {
+                    task.markFailed(TaskStatus.FAILED,"ACTION_EXEC_FAILED");
+                }
             }else {
+                task.markSucceeded(task.getResultJson());
+
                 step.succeed("用户拒绝执行建议");
             }
             agentTaskStepService.updateById(step);
-            task.markSucceeded(task.getResultJson());
             agentTaskService.updateById(task);
             approvalService.clear(decision.taskId());
             ApprovalResult approvalResult = new ApprovalResult(task.getStatus(), decision.approved());
