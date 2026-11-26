@@ -1,13 +1,16 @@
 package com.luzihao.api.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.luzihao.api.Eumn.HttpStatusEnum;
 import com.luzihao.api.request.LoginRequest;
+import com.luzihao.api.result.Result;
 import com.luzihao.core.auth.JwtService;
 import com.luzihao.core.user.UserInfo;
 import com.luzihao.infra.entity.AppUser;
 import com.luzihao.infra.entity.SysRole;
 import com.luzihao.infra.mapper.SysRoleMapper;
 import com.luzihao.infra.service.AppUserService;
+import com.luzihao.utils.ResultUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -37,12 +40,12 @@ public class AuthController {
     private SysRoleMapper sysRoleMapper;
 
     @PostMapping("/login")
-    public ResponseEntity<?> login(@RequestBody LoginRequest req) {
+    public Result<?> login(@RequestBody LoginRequest req) {
         try {
             authenticationManager.authenticate(           // 内部走 AppUserDetailsService 查库 + BCrypt 比对
                     new UsernamePasswordAuthenticationToken(req.username(), req.password()));
         } catch (BadCredentialsException e) {
-            return ResponseEntity.status(401).body(Map.of("code", 401, "message", "用户名或密码错误"));
+            return ResultUtil.errorResult(HttpStatusEnum.INTERNAL_SERVER_ERROR.getCode(), "用户名或密码错误");
         }
         // 组装 UserInfo（RBAC：角色集合来自 user_role→sys_role）
         AppUser u = appUserService.getOne(new LambdaQueryWrapper<AppUser>()
@@ -63,7 +66,7 @@ public class AuthController {
         }
         info.setRoles(roleCodeSet);
         info.setAllowedServices(allowedServices);
-        return ResponseEntity.ok(Map.of(
+        return ResultUtil.successResult(HttpStatusEnum.OK,Map.of(
                 "accessToken", jwtService.issueToken(info),
                 "tokenType", "Bearer",
                 "expiresIn", 7200));

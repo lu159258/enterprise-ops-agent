@@ -1,12 +1,15 @@
 package com.luzihao.api.controller;
 
+import com.luzihao.api.Eumn.HttpStatusEnum;
 import com.luzihao.api.dto.ChatRequest;
 import com.luzihao.api.dto.ChatResponse;
+import com.luzihao.api.result.Result;
 import com.luzihao.core.ChatService;
 import com.luzihao.core.ai.OpsAssistant;
 import com.luzihao.core.user.UserContext;
 import com.luzihao.core.user.UserInfo;
 import com.luzihao.core.user.UserSessionRegistry;
+import com.luzihao.utils.ResultUtil;
 import dev.langchain4j.service.TokenStream;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
@@ -35,9 +38,9 @@ public class ChatController {
     private UserSessionRegistry userSessionRegistry;
 
     @PostMapping("/chat")
-    public ChatResponse chat(@Valid @RequestBody ChatRequest chatRequest){
+    public Result<ChatResponse> chat(@Valid @RequestBody ChatRequest chatRequest){
         String chat = chatService.chat(chatRequest.sessionId(), chatRequest.message());
-        return new ChatResponse(chatRequest.sessionId(),chat, Instant.now());
+        return ResultUtil.successResult(HttpStatusEnum.OK, new ChatResponse(chatRequest.sessionId(),chat, Instant.now()));
     }
 
     @PostMapping(value = "/chat/stream",produces = MediaType.TEXT_EVENT_STREAM_VALUE)

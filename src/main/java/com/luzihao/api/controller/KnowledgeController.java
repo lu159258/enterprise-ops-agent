@@ -35,9 +35,10 @@ public class KnowledgeController {
 
     /** 检索：返回带 evidenceId 与来源的命中列表 */
     @GetMapping("/search")
-    public KnowledgeSearchResponse search(@RequestParam String query) {
+    public Result<KnowledgeSearchResponse> search(@RequestParam String query) {
         var user = UserContext.require();
-        return new KnowledgeSearchResponse(query, knowledgeService.search(user.getTenantId(), query));
+        KnowledgeSearchResponse searchResponse = new KnowledgeSearchResponse(query, knowledgeService.search(user.getTenantId(), query));
+        return ResultUtil.successResult(HttpStatusEnum.OK,searchResponse);
     }
     /** 上传文档：；租户取当前用户，不能由请求指定（防跨租户写入） */
     @PostMapping("/upload")
