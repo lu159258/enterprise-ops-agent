@@ -55,7 +55,7 @@ public class KnowledgeService {
         String checkSum = sha256(content);
         boolean[] isNewDoc = {false};
 
-        KnowledgeDocument knowledgeDocument = documentService.getOne(new LambdaQueryWrapper<KnowledgeDocument>().eq(KnowledgeDocument::getChecksum, checkSum));
+        KnowledgeDocument knowledgeDocument = documentService.getOne(new LambdaQueryWrapper<KnowledgeDocument>().eq(KnowledgeDocument::getChecksum, checkSum).eq(KnowledgeDocument::getTenantId,tenantId));
         if (null == knowledgeDocument) {
             isNewDoc[0] = true;
             knowledgeDocument = new KnowledgeDocument();

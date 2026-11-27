@@ -3,6 +3,7 @@ package com.luzihao.core.diagnose;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.luzihao.core.ai.DiagnoseAssistant;
+import com.luzihao.core.ai.LlmUsageRecorder;
 import com.luzihao.core.ai.PlannerAssistant;
 import com.luzihao.core.ai.SummaryAssistant;
 import com.luzihao.core.notify.Notification;
@@ -23,6 +24,7 @@ import com.luzihao.rag.KnowledgeService;
 import com.luzihao.tools.LogQueryService;
 import com.luzihao.utils.KeyUtils;
 import dev.langchain4j.internal.Json;
+import dev.langchain4j.service.Result;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -80,6 +82,8 @@ public class DiagnoseExecutor {
     private static final Set<String> PLAN_TOOLS = Set.of("queryStatus", "searchLogs", "searchKnowledge");
     @Autowired
     private NotificationChannel notificationChannel;
+    @Autowired
+    private LlmUsageRecorder llmUsageRecorder;
 
     @Async("diagnoseExecutor")
     public void execute(String taskId,String userId,String tenantId, String question, String serviceName){
@@ -190,12 +194,19 @@ public class DiagnoseExecutor {
                 modelStep.recordInput("evidence=" + bundle.size() + " 条，问题=" + truncate(question, 200));
 
                 for (int attempt = 1; attempt <= retryMaxAttempts ; attempt++) {
+                    long t0 = System.currentTimeMillis();
 
                     try {
-                        report = diagnoseAssistant.diagnose(bundle.toContext(question));
+                        Result<DiagnoseReport> r = diagnoseAssistant.diagnose(bundle.toContext(question));
+                        llmUsageRecorder.record(tenantId, userId, "DIAGNOSE", taskId,
+                                r.tokenUsage(), System.currentTimeMillis() - t0, r.finishReason().name(), null);
+                        report = r.content();
                         break;
                     }catch (RuntimeException e){
                         lastError = e;
+
+                        llmUsageRecorder.record(tenantId, userId, "DIAGNOSE", taskId,
+                                null, System.currentTimeMillis() - t0, null, e.getMessage());
                         log.error("模型调用失败 attempt={}/{} taskId={} err={}",
                                 attempt, retryMaxAttempts, taskId, e.getMessage());
                         task.increaseRetry();
@@ -279,12 +290,18 @@ public class DiagnoseExecutor {
         stepNo++;
         AgentTaskStep planStep = beginStep(taskId, stepNo, "PLANNING", "plannerAssistant");
         List<DiagnosePlan> plans;
+        long t0 = System.currentTimeMillis();
         try {
             planStep.recordInput("question=" + question);
-            plans = parsePlans(plannerAssistant.plan(question));
+            Result<String> plan = plannerAssistant.plan(question);
+            llmUsageRecorder.record(tenantId, userId, "PLANN", taskId,
+                    plan.tokenUsage(), System.currentTimeMillis() - t0, plan.finishReason().name(), null);
+            plans = parsePlans(plan.content());
             planStep.succeed("计划 " + plans.size() + " 步");
 
         }catch (Exception e){
+            llmUsageRecorder.record(tenantId, userId, "PLANN", taskId,
+                    null, System.currentTimeMillis() - t0,null, e.getMessage());
             planStep.fail("PLANNING_ERROR", e.getMessage());
             throw e;
         }finally {
@@ -348,10 +365,15 @@ public class DiagnoseExecutor {
             sumStep.recordInput("subResults=" + plans.size() + " 条，问题=" + truncate(question, 200));
             for (int attempt = 1; attempt <= retryMaxAttempts; attempt++) {
                 try {
-                    report = summaryAssistant.summarize(question, subResults.toString());
+                    Result<DiagnoseReport> summarize = summaryAssistant.summarize(question, subResults.toString());
+                    llmUsageRecorder.record(tenantId, userId, "SUMMARY", taskId,
+                            summarize.tokenUsage(), System.currentTimeMillis() - t0, summarize.finishReason().name(), null);
+                    report = summarize.content();
                     break;
                 } catch (RuntimeException e) {
                     lastError = e;
+                    llmUsageRecorder.record(tenantId, userId, "SUMMARY", taskId,
+                           null, System.currentTimeMillis() - t0, null, e.getMessage());
                     log.error("汇总调用失败 attempt={}/{} taskId={} err={}",
                             attempt, retryMaxAttempts, taskId, e.getMessage());
                     task.increaseRetry();

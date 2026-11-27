@@ -1,9 +1,6 @@
 package com.luzihao.core.ai;
 
-import dev.langchain4j.service.MemoryId;
-import dev.langchain4j.service.SystemMessage;
-import dev.langchain4j.service.TokenStream;
-import dev.langchain4j.service.UserMessage;
+import dev.langchain4j.service.*;
 
 public interface OpsAssistant {
 
@@ -20,7 +17,7 @@ public interface OpsAssistant {
                             5. 回答按"结论 → 证据 → 建议排查步骤"组织。
                     """
     )
-    String chat(@MemoryId String sessionId, @UserMessage String message);
+    Result<String> chat(@MemoryId String sessionId, @UserMessage String message);
 
     TokenStream streamChat(@MemoryId String sessionId,@UserMessage String message);
 }

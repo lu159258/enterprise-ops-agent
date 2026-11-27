@@ -5,7 +5,10 @@ import com.luzihao.api.Eumn.HttpStatusEnum;
 import com.luzihao.api.request.LoginRequest;
 import com.luzihao.api.result.Result;
 import com.luzihao.core.auth.JwtService;
+import com.luzihao.core.auth.TokenBlacklist;
+import com.luzihao.core.user.UserContext;
 import com.luzihao.core.user.UserInfo;
+import com.luzihao.core.user.UserSessionRegistry;
 import com.luzihao.infra.entity.AppUser;
 import com.luzihao.infra.entity.SysRole;
 import com.luzihao.infra.mapper.SysRoleMapper;
@@ -38,6 +41,10 @@ public class AuthController {
     private AppUserService appUserService;
     @Autowired
     private SysRoleMapper sysRoleMapper;
+    @Autowired
+    private UserSessionRegistry userSessionRegistry;
+    @Autowired
+    private TokenBlacklist tokenBlacklist;
 
     @PostMapping("/login")
     public Result<?> login(@RequestBody LoginRequest req) {
@@ -70,5 +77,16 @@ public class AuthController {
                 "accessToken", jwtService.issueToken(info),
                 "tokenType", "Bearer",
                 "expiresIn", 7200));
+    }
+
+    @PostMapping("/logout")
+    public Result logout(){
+        UserInfo userInfo = UserContext.require();
+        if (null != userInfo){
+            userSessionRegistry.removeByUser(userInfo.getUserId());
+            tokenBlacklist.revoke(userInfo.getUserId());
+
+        }
+        return ResultUtil.successResult(HttpStatusEnum.OK);
     }
 }

@@ -12,6 +12,7 @@ public class UserInfo {
     private String tenantId;
     private Set<String> roles;
     private List<String> allowedServices;
+    private long issuedAtMillis;
 
     public boolean hasRole(String code) {
         return roles != null && roles.contains(code);

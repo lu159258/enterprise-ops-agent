@@ -1,5 +1,6 @@
 package com.luzihao.core.ai;
 
+import dev.langchain4j.service.Result;
 import dev.langchain4j.service.SystemMessage;
 import dev.langchain4j.service.UserMessage;
 
@@ -14,5 +15,5 @@ public interface PlannerAssistant {
         规则：最多 5 步；只能使用已有工具（queryStatus/searchLogs/searchKnowledge）；
         每步一个明确目标；服务名必须在白名单内。
         """)
-    String plan(@UserMessage String question);
+    Result<String> plan(@UserMessage String question);
 }

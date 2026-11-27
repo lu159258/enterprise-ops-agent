@@ -1,6 +1,7 @@
 package com.luzihao.core.user;
 
 import org.springframework.stereotype.Component;
+import org.springframework.util.StringUtils;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -30,5 +31,13 @@ public class UserSessionRegistry {
 
     public UserInfo resolve(String sessionId) {
         return sessionId == null ? null : sessions.get(sessionId);
+    }
+
+    public void removeByUser(String userId){
+        if (!StringUtils.hasText(userId)){
+            return;
+        }
+
+        sessions.entrySet().removeIf(e -> userId.equals(e.getValue().getUserId()));
     }
 }

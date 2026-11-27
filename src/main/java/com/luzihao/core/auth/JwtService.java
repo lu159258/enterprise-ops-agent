@@ -58,6 +58,7 @@ public class JwtService {
                 claims.get("roles", String.class).split(","))));
         user.setAllowedServices(List.of(
                 claims.get("allowedServices", String.class).split(",")));
+        user.setIssuedAtMillis(claims.getIssuedAt().getTime());
         return user;
     }
 }

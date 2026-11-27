@@ -24,6 +24,8 @@ import java.util.List;
 public class JwtAuthFilter extends OncePerRequestFilter {
     @Autowired
     private JwtService jwtService;
+    @Autowired
+    private TokenBlacklist tokenBlacklist;
     @Override
     protected void doFilterInternal(HttpServletRequest req, HttpServletResponse resp, FilterChain chain) throws ServletException, IOException {
 
@@ -36,6 +38,14 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         }
         try {
             UserInfo user = jwtService.parseAndVerify(header.substring(7));
+            if (tokenBlacklist.isRevoked(user.getUserId(),user.getIssuedAtMillis())){
+                resp.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                resp.setContentType("application/json;charset=UTF-8");
+                resp.getWriter().write("{\"code\":401,\"message\":\"token 无效或已过期\"}");
+                return;
+            }
+
+
             // 写入 Spring Security 上下文 + 项目自己的 UserContext（保持业务代码零改动）
             UsernamePasswordAuthenticationToken auth = UsernamePasswordAuthenticationToken
                     .authenticated(user.getUserId(), null, List.of());

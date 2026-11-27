@@ -3,10 +3,13 @@ package com.luzihao.core.notify;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import org.springframework.web.client.RestClient;
 
+import java.net.http.HttpClient;
+import java.time.Duration;
 import java.util.Map;
 
 @Service
@@ -15,7 +18,7 @@ public class WebhookNotificationChannel implements NotificationChannel{
     @Value("${app.actions.webhook-url}")
     private String webhookUrl;
 
-    private final RestClient restClient = RestClient.create();
+    private final RestClient restClient = RestClient.builder().requestFactory(new JdkClientHttpRequestFactory(HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build())).build();
 
     @Override
     public void send(Notification notification) {
