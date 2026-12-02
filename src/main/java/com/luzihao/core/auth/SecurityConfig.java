@@ -2,6 +2,7 @@ package com.luzihao.core.auth;
 
 
 import lombok.RequiredArgsConstructor;
+import jakarta.servlet.DispatcherType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -34,7 +35,11 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())              // 纯 REST API + Bearer token（无 cookie）→ 关闭 CSRF
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS)) // JWT 无状态
                 .authorizeHttpRequests(auth -> auth
+                        // SSE 等异步请求完成时容器会做 ASYNC/ERROR 分发，此时 JWT 过滤器已跳过、
+                        // 无会话可恢复上下文，按分发类型放行（仅容器内部分发，外部 REQUEST 请求仍全量鉴权）
+                        .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
                         .requestMatchers("/api/auth/login").permitAll()   // 登录放行
+                        .requestMatchers("/error").permitAll()            // 异步错误分发页：SSE 断连/超时时必须可达，否则刷 Access Denied 堆栈
                         .anyRequest().authenticated())                     // 其余全部要求认证
                 .exceptionHandling(e -> e
                         .authenticationEntryPoint((req, resp, ex) -> resp.sendError(401)) // 未认证
